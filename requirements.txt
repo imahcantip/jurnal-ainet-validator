@@ -1,0 +1,6 @@
+Flask
+python-docx
+nltk
+scikit-learn
+numpy
+Werkzeug

@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive AINET Journal Format Validator - NLP & Regex Analysis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .drag-over {
+            border-color: #3b82f6 !important;
+            background-color: #eff6ff !important;
+        }
+        .upload-progress {
+            transition: width 0.3s ease-in-out;
+        }
+        .code-block {
+            background-color: #1e293b;
+            color: #e2e8f0;
+            font-family: 'Courier New', monospace;
+            font-size: 0.875rem;
+            line-height: 1.5;
+        }
+        .highlight-match {
+            background-color: #fef3c7;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-weight: bold;
+        }
+        .tab-active {
+            background-color: #3b82f6;
+            color: white;
+        }
+        .tab-inactive {
+            background-color: #e5e7eb;
+            color: #374151;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <div class="text-center mb-12">
+            <h1 class="text-4xl font-bold text-gray-800 mb-4">
+                <i class="fas fa-microscope text-blue-600 mr-3"></i>
+                Interactive AINET Journal Format Validator
+            </h1>
+            <p class="text-lg text-gray-600 max-w-3xl mx-auto">
+                Validasi format jurnal AINET dengan visualisasi proses NLP dan Regex secara real-time
+            </p>
+            <div class="mt-4 p-4 bg-blue-50 rounded-lg">
+                <p class="text-sm text-blue-800">
+                    <i class="fas fa-info-circle mr-2"></i>
+                    Unggah template AINET dan dokumen submission untuk melihat proses validasi secara transparan
+                </p>
+            </div>
+        </div>
+
+        <!-- Upload Section -->
+        <div class="max-w-4xl mx-auto bg-white rounded-lg shadow-lg p-8 mb-8">
+            <h2 class="text-2xl font-semibold text-gray-800 mb-6">
+                <i class="fas fa-upload text-green-600 mr-2"></i>
+                Unggah Dokumen
+            </h2>
+            
+            <form id="uploadForm" class="space-y-6">
+                <div class="grid md:grid-cols-2 gap-6">
+                    <!-- Template File Upload -->
+                    <div class="space-y-2">
+                        <label class="block text-sm font-medium text-gray-700">
+                            🟢 Template AINET (.docx/.txt)
+                        </label>
+                        <div class="relative">
+                            <div id="templateDropZone" 
+                                 class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-blue-400 hover:bg-blue-50 transition-colors cursor-pointer">
+                                <input type="file" id="templateFile" name="template" 
+                                       title="Pilih template AINET"
+                                       accept=".txt,.docx" required
+                                       class="hidden">
+                                <div id="templateUploadContent">
+                                    <i class="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-4"></i>
+                                    <p class="text-gray-600 mb-2">Klik atau seret file template ke sini</p>
+                                    <p class="text-sm text-gray-500">Format: .txt, .docx (Max: 16MB)</p>
+                                </div>
+                                <div id="templateFileInfo" class="hidden">
+                                    <i class="fas fa-file text-blue-600 text-2xl mb-2"></i>
+                                    <p id="templateFileName" class="text-sm font-medium text-gray-800"></p>
+                                    <p id="templateFileSize" class="text-xs text-gray-500"></p>
+                                    <button type="button" id="templateRemove" class="mt-2 text-red-600 hover:text-red-800 text-sm">
+                                        <i class="fas fa-times mr-1"></i>Hapus
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Target File Upload -->
+                    <div class="space-y-2">
+                        <label class="block text-sm font-medium text-gray-700">
+                            🟠 Dokumen Submission (.docx/.txt)
+                        </label>
+                        <div class="relative">
+                            <div id="targetDropZone" 
+                                 class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-orange-400 hover:bg-orange-50 transition-colors cursor-pointer">
+                                <input type="file" id="targetFile" name="target" 
+                                       title="Pilih dokumen submission untuk divalidasi"
+                                       accept=".txt,.docx" required
+                                       class="hidden">
+                                <div id="targetUploadContent">
+                                    <i class="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-4"></i>
+                                    <p class="text-gray-600 mb-2">Klik atau seret file submission ke sini</p>
+                                    <p class="text-sm text-gray-500">Format: .txt, .docx (Max: 16MB)</p>
+                                </div>
+                                <div id="targetFileInfo" class="hidden">
+                                    <i class="fas fa-file text-orange-600 text-2xl mb-2"></i>
+                                    <p id="targetFileName" class="text-sm font-medium text-gray-800"></p>
+                                    <p id="targetFileSize" class="text-xs text-gray-500"></p>
+                                    <button type="button" id="targetRemove" class="mt-2 text-red-600 hover:text-red-800 text-sm">
+                                        <i class="fas fa-times mr-1"></i>Hapus
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Submit Button -->
+                <div class="text-center">
+                    <button type="submit" id="submitBtn" 
+                            class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-8 py-3 rounded-lg font-semibold hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <i class="fas fa-microscope mr-2"></i>
+                        Analisis & Validasi Format AINET
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Loading Spinner -->
+        <div id="loadingSpinner" class="hidden text-center py-8">
+            <div class="inline-block animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600"></div>
+            <p class="mt-4 text-gray-600">Memproses dan menganalisis dokumen...</p>
+        </div>
+
+        <!-- Results Section -->
+        <div id="resultsSection" class="hidden max-w-7xl mx-auto">
+            <!-- Validation Summary Panel -->
+            <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-4">
+                    <i class="fas fa-chart-line text-purple-600 mr-2"></i>
+                    Hasil Validasi Format AINET
+                </h2>
+                
+                <div class="grid md:grid-cols-2 gap-6 mb-6">
+                    <!-- Overall Score -->
+                    <div class="text-center p-6 bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg">
+                        <div class="text-4xl font-bold text-purple-600 mb-2" id="overallScore">0%</div>
+                        <div class="text-lg text-gray-700 mb-4">Skor Kepatuhan Format</div>
+                        <div class="w-full bg-gray-200 rounded-full h-4">
+                            <div id="overallProgress" class="bg-purple-600 h-4 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Score Breakdown -->
+                    <div class="space-y-2">
+                        <h3 class="font-semibold text-gray-800 mb-3">Breakdown Skor:</h3>
+                        <div id="scoreBreakdown" class="space-y-2">
+                            <!-- Dynamic content will be inserted here -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Validation Rules Status -->
+                <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div id="validationRules" class="col-span-full grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <!-- Dynamic content will be inserted here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- NLP & Regex Processing Viewer -->
+            <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-4">
+                    <i class="fas fa-microscope text-green-600 mr-2"></i>
+                    🔍 NLP & Regex Processing Viewer
+                </h2>
+
+                <!-- Tab Navigation -->
+                <div class="flex flex-wrap border-b border-gray-200 mb-6">
+                    <button class="tab-button px-4 py-2 font-medium rounded-t-lg tab-active" data-tab="nlp-pipeline">
+                        <i class="fas fa-brain mr-2"></i>NLP Pipeline
+                    </button>
+                    <button class="tab-button px-4 py-2 font-medium rounded-t-lg tab-inactive ml-2" data-tab="regex-logs">
+                        <i class="fas fa-search mr-2"></i>Regex Logs
+                    </button>
+                    <button class="tab-button px-4 py-2 font-medium rounded-t-lg tab-inactive ml-2" data-tab="text-comparison">
+                        <i class="fas fa-columns mr-2"></i>Text Comparison
+                    </button>
+                    <button class="tab-button px-4 py-2 font-medium rounded-t-lg tab-inactive ml-2" data-tab="section-analysis">
+                        <i class="fas fa-list mr-2"></i>Section Analysis
+                    </button>
+                </div>
+
+                <!-- Tab Content -->
+                <div id="nlp-pipeline" class="tab-content">
+                    <div class="grid lg:grid-cols-2 gap-6">
+                        <div>
+                            <h3 class="text-lg font-semibold text-gray-800 mb-3">Template NLP Processing</h3>
+                            <div id="templateNlpSteps" class="space-y-4">
+                                <!-- Dynamic content will be inserted here -->
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-semibold text-gray-800 mb-3">Submission NLP Processing</h3>
+                            <div id="submissionNlpSteps" class="space-y-4">
+                                <!-- Dynamic content will be inserted here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="regex-logs" class="tab-content hidden">
+                    <div class="space-y-4">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-3">Regex Pattern Matching Logs</h3>
+                        <div id="regexLogContainer" class="space-y-3">
+                            <!-- Dynamic content will be inserted here -->
+                        </div>
+                    </div>
+                </div>
+
+                <div id="text-comparison" class="tab-content hidden">
+                    <div class="grid lg:grid-cols-2 gap-6">
+                        <div>
+                            <h3 class="text-lg font-semibold text-gray-800 mb-3">Template Text (Extract)</h3>
+                            <div id="templateTextPreview" class="code-block p-4 rounded-lg max-h-96 overflow-y-auto">
+                                <!-- Dynamic content will be inserted here -->
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-semibold text-gray-800 mb-3">Submission Text (Extract)</h3>
+                            <div id="submissionTextPreview" class="code-block p-4 rounded-lg max-h-96 overflow-y-auto">
+                                <!-- Dynamic content will be inserted here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="section-analysis" class="tab-content hidden">
+                    <div class="space-y-4">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-3">Document Section Analysis</h3>
+                        <div id="sectionAnalysisContainer" class="space-y-4">
+                            <!-- Dynamic content will be inserted here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Detailed Validation Results -->
+            <div class="grid lg:grid-cols-2 gap-6 mb-6">
+                <!-- Format Compliance Details -->
+                <div class="bg-white rounded-lg shadow-lg p-6">
+                    <h3 class="text-xl font-semibold text-gray-800 mb-4">
+                        <i class="fas fa-clipboard-check text-green-600 mr-2"></i>
+                        Detail Kepatuhan Format
+                    </h3>
+                    <div id="formatComplianceDetails" class="space-y-3">
+                        <!-- Dynamic content will be inserted here -->
+                    </div>
+                </div>
+
+                <!-- Missing Sections & Recommendations -->
+                <div class="bg-white rounded-lg shadow-lg p-6">
+                    <h3 class="text-xl font-semibold text-gray-800 mb-4">
+                        <i class="fas fa-exclamation-triangle text-amber-600 mr-2"></i>
+                        Bagian yang Hilang & Rekomendasi
+                    </h3>
+                    <div id="missingSectionsContainer" class="space-y-3">
+                        <!-- Dynamic content will be inserted here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Document Statistics -->
+            <div class="bg-white rounded-lg shadow-lg p-6">
+                <h3 class="text-xl font-semibold text-gray-800 mb-4">
+                    <i class="fas fa-chart-bar text-teal-600 mr-2"></i>
+                    Statistik Dokumen
+                </h3>
+                <div id="documentStats" class="grid md:grid-cols-4 gap-4">
+                    <!-- Dynamic content will be inserted here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Error Message -->
+        <div id="errorMessage" class="hidden max-w-2xl mx-auto bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
+            <div class="flex">
+                <i class="fas fa-exclamation-triangle text-red-600 mr-3 mt-1"></i>
+                <div>
+                    <h3 class="text-red-800 font-semibold">Error</h3>
+                    <p id="errorText" class="text-red-700"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class FileUploadHandler {
+            constructor() {
+                this.templateFile = null;
+                this.targetFile = null;
+                this.initializeEventListeners();
+                this.initializeTabs();
+            }
+
+            initializeEventListeners() {
+                // Template file handlers
+                const templateDropZone = document.getElementById('templateDropZone');
+                const templateInput = document.getElementById('templateFile');
+                const templateRemove = document.getElementById('templateRemove');
+
+                templateDropZone.addEventListener('click', () => templateInput.click());
+                templateDropZone.addEventListener('dragover', this.handleDragOver.bind(this));
+                templateDropZone.addEventListener('dragleave', this.handleDragLeave.bind(this));
+                templateDropZone.addEventListener('drop', (e) => this.handleDrop(e, 'template'));
+                templateInput.addEventListener('change', (e) => this.handleFileSelect(e, 'template'));
+                templateRemove.addEventListener('click', () => this.removeFile('template'));
+
+                // Target file handlers
+                const targetDropZone = document.getElementById('targetDropZone');
+                const targetInput = document.getElementById('targetFile');
+                const targetRemove = document.getElementById('targetRemove');
+
+                targetDropZone.addEventListener('click', () => targetInput.click());
+                targetDropZone.addEventListener('dragover', this.handleDragOver.bind(this));
+                targetDropZone.addEventListener('dragleave', this.handleDragLeave.bind(this));
+                targetDropZone.addEventListener('drop', (e) => this.handleDrop(e, 'target'));
+                targetInput.addEventListener('change', (e) => this.handleFileSelect(e, 'target'));
+                targetRemove.addEventListener('click', () => this.removeFile('target'));
+
+                // Form submission
+                document.getElementById('uploadForm').addEventListener('submit', this.handleSubmit.bind(this));
+            }
+
+            initializeTabs() {
+                const tabButtons = document.querySelectorAll('.tab-button');
+                tabButtons.forEach(button => {
+                    button.addEventListener('click', () => {
+                        const targetTab = button.getAttribute('data-tab');
+                        this.showTab(targetTab);
+                        
+                        // Update button styles
+                        tabButtons.forEach(btn => {
+                            btn.classList.remove('tab-active');
+                            btn.classList.add('tab-inactive');
+                        });
+                        button.classList.remove('tab-inactive');
+                        button.classList.add('tab-active');
+                    });
+                });
+            }
+
+            showTab(tabId) {
+                const tabContents = document.querySelectorAll('.tab-content');
+                tabContents.forEach(content => {
+                    content.classList.add('hidden');
+                });
+                document.getElementById(tabId).classList.remove('hidden');
+            }
+
+            handleDragOver(e) {
+                e.preventDefault();
+                e.currentTarget.classList.add('drag-over');
+            }
+
+            handleDragLeave(e) {
+                e.preventDefault();
+                e.currentTarget.classList.remove('drag-over');
+            }
+
+            handleDrop(e, type) {
+                e.preventDefault();
+                e.currentTarget.classList.remove('drag-over');
+                
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    this.processFile(files[0], type);
+                }
+            }
+
+            handleFileSelect(e, type) {
+                const file = e.target.files[0];
+                if (file) {
+                    this.processFile(file, type);
+                }
+            }
+
+            processFile(file, type) {
+                // Validate file type
+                const allowedTypes = ['.txt', '.docx'];
+                const fileExtension = '.' + file.name.split('.').pop().toLowerCase();
+                
+                if (!allowedTypes.includes(fileExtension)) {
+                    this.showError(`File ${file.name} tidak didukung. Hanya file .txt dan .docx yang diizinkan.`);
+                    return;
+                }
+
+                // Validate file size (16MB)
+                const maxSize = 16 * 1024 * 1024;
+                if (file.size > maxSize) {
+                    this.showError(`File ${file.name} terlalu besar. Maksimal 16MB.`);
+                    return;
+                }
+
+                // Store file and update UI
+                if (type === 'template') {
+                    this.templateFile = file;
+                } else {
+                    this.targetFile = file;
+                }
+
+                this.updateFileDisplay(file, type);
+                this.hideError();
+            }
+
+            updateFileDisplay(file, type) {
+                const uploadContent = document.getElementById(`${type}UploadContent`);
+                const fileInfo = document.getElementById(`${type}FileInfo`);
+                const fileName = document.getElementById(`${type}FileName`);
+                const fileSize = document.getElementById(`${type}FileSize`);
+
+                uploadContent.classList.add('hidden');
+                fileInfo.classList.remove('hidden');
+                
+                fileName.textContent = file.name;
+                fileSize.textContent = this.formatFileSize(file.size);
+            }
+
+            removeFile(type) {
+                if (type === 'template') {
+                    this.templateFile = null;
+                    document.getElementById('templateFile').value = '';
+                } else {
+                    this.targetFile = null;
+                    document.getElementById('targetFile').value = '';
+                }
+
+                const uploadContent = document.getElementById(`${type}UploadContent`);
+                const fileInfo = document.getElementById(`${type}FileInfo`);
+
+                uploadContent.classList.remove('hidden');
+                fileInfo.classList.add('hidden');
+            }
+
+            formatFileSize(bytes) {
+                if (bytes === 0) return '0 Bytes';
+                const k = 1024;
+                const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+            }
+
+            async handleSubmit(e) {
+                e.preventDefault();
+                
+                if (!this.templateFile || !this.targetFile) {
+                    this.showError('Silakan pilih kedua file template dan submission.');
+                    return;
+                }
+
+                try {
+                    this.showLoading(true);
+                    this.hideError();
+                    this.hideResults();
+
+                    // Upload files first
+                    const uploadResult = await this.uploadFiles();
+                    
+                    if (uploadResult.success) {
+                        // Process validation
+                        const validationResult = await this.processValidation(uploadResult.filePaths);
+                        
+                        if (validationResult.success) {
+                            this.displayResults(validationResult.results);
+                        } else {
+                            this.showError(validationResult.error || 'Terjadi kesalahan saat memvalidasi dokumen.');
+                        }
+                    } else {
+                        this.showError(uploadResult.error || 'Terjadi kesalahan saat mengunggah file.');
+                    }
+                } catch (error) {
+                    this.showError('Kesalahan jaringan: ' + error.message);
+                } finally {
+                    this.showLoading(false);
+                }
+            }
+
+            async uploadFiles() {
+                const formData = new FormData();
+                formData.append('template', this.templateFile);
+                formData.append('target', this.targetFile);
+
+                const response = await fetch('/upload_files', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                return await response.json();
+            }
+
+            async processValidation(filePaths) {
+                const response = await fetch('/validate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(filePaths)
+                });
+
+                return await response.json();
+            }
+
+            showLoading(show) {
+                const spinner = document.getElementById('loadingSpinner');
+                const submitBtn = document.getElementById('submitBtn');
+                
+                if (show) {
+                    spinner.classList.remove('hidden');
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Menganalisis...';
+                } else {
+                    spinner.classList.add('hidden');
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="fas fa-microscope mr-2"></i>Analisis & Validasi Format AINET';
+                }
+            }
+            
+            showError(message) {
+                const errorDiv = document.getElementById('errorMessage');
+                const errorText = document.getElementById('errorText');
+                errorText.textContent = message;
+                errorDiv.classList.remove('hidden');
+            }
+            
+            hideError() {
+                document.getElementById('errorMessage').classList.add('hidden');
+            }
+            
+            hideResults() {
+                document.getElementById('resultsSection').classList.add('hidden');
+            }
+            
+            displayResults(results) {
+                // Update overall score
+                document.getElementById('overallScore').textContent = results.overall_score + '%';
+                document.getElementById('overallProgress').style.width = results.overall_score + '%';
+                
+                // Display score breakdown
+                displayScoreBreakdown(results.score_breakdown);
+                
+                // Display validation rules
+                displayValidationRules(results.validation_results);
+                
+                // Display NLP processing steps
+                displayNlpSteps(results.nlp_steps);
+                
+                // Display regex logs
+                displayRegexLogs(results.regex_log);
+                
+                // Display text comparison
+                displayTextComparison(results.nlp_steps);
+                
+                // Display section analysis
+                displaySectionAnalysis(results.validation_results.required_sections);
+                
+                // Display format compliance details
+                displayFormatComplianceDetails(results.validation_results);
+                
+                // Display missing sections
+                displayMissingSections(results.missing_sections);
+                
+                // Display document statistics
+                displayDocumentStats(results);
+                
+                // Show results section
+                document.getElementById('resultsSection').classList.remove('hidden');
+            }
+        }
+
+        // Initialize file upload handler
+        const uploadHandler = new FileUploadHandler();
+        
+        function displayScoreBreakdown(breakdown) {
+            const container = document.getElementById('scoreBreakdown');
+            container.innerHTML = '';
+            
+            const categories = {
+                'header_issn': 'Header ISSN (10%)',
+                'title_format': 'Format Judul (10%)',
+                'authors_format': 'Format Penulis (15%)',
+                'abstract_keywords': 'Abstrak & Keywords (25%)',
+                'required_sections': 'Bagian Wajib (30%)',
+                'reference_format': 'Format Referensi (10%)'
+            };
+            
+            Object.entries(breakdown).forEach(([key, score]) => {
+                const div = document.createElement('div');
+                div.className = 'flex justify-between items-center p-2 bg-gray-50 rounded';
+                div.innerHTML = `
+                    <span class="text-sm text-gray-700">${categories[key]}</span>
+                    <span class="font-semibold ${score > 5 ? 'text-green-600' : 'text-red-600'}">${score}%</span>
+                `;
+                container.appendChild(div);
+            });
+        }
+        
+        function displayValidationRules(validation) {
+            const container = document.getElementById('validationRules');
+            container.innerHTML = '';
+            
+            const rules = [
+                { name: 'Header ISSN', status: validation.header_issn.valid, icon: 'fas fa-id-card' },
+                { name: 'Format Judul', status: validation.title_format.valid, icon: 'fas fa-heading' },
+                { name: 'Info Penulis', status: validation.authors_format.authors_detected, icon: 'fas fa-users' },
+                { name: 'Email Penulis', status: validation.authors_format.emails_found, icon: 'fas fa-envelope' },
+                { name: 'Abstrak EN', status: validation.abstract_keywords.abstract_en.found, icon: 'fas fa-file-text' },
+                { name: 'Abstrak ID', status: validation.abstract_keywords.abstract_id.found, icon: 'fas fa-file-text' }
+            ];
+            
+            rules.forEach(rule => {
+                const div = document.createElement('div');
+                div.className = `p-3 rounded-lg border ${rule.status ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`;
+                div.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center">
+                            <i class="${rule.icon} mr-2 ${rule.status ? 'text-green-600' : 'text-red-600'}"></i>
+                            <span class="text-sm font-medium">${rule.name}</span>
+                        </div>
+                        <i class="fas ${rule.status ? 'fa-check text-green-600' : 'fa-times text-red-600'}"></i>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+        
+        function displayNlpSteps(nlpSteps) {
+            displayNlpStepsForDocument('templateNlpSteps', nlpSteps.template);
+            displayNlpStepsForDocument('submissionNlpSteps', nlpSteps.submission);
+        }
+        
+        function displayNlpStepsForDocument(containerId, steps) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            
+            const stepOrder = ['original_text', 'sentences', 'tokens', 'clean_tokens', 'filtered_tokens', 'stemmed_tokens'];
+            const stepNames = {
+                'original_text': 'Teks Asli',
+                'sentences': 'Segmentasi Kalimat',
+                'tokens': 'Tokenisasi',
+                'clean_tokens': 'Pembersihan Token',
+                'filtered_tokens': 'Penghapusan Stopwords',
+                'stemmed_tokens': 'Stemming'
+            };
+            
+            stepOrder.forEach(stepKey => {
+                if (steps[stepKey]) {
+                    const step = steps[stepKey];
+                    const div = document.createElement('div');
+                    div.className = 'p-3 bg-gray-50 rounded-lg';
+                    
+                    let content = '';
+                    if (typeof step === 'string') {
+                        content = `<p class="text-sm text-gray-700">${step.substring(0, 200)}...</p>`;
+                    } else if (step.count !== undefined) {
+                        content = `
+                            <p class="text-sm text-gray-700 mb-2">Jumlah: <span class="font-semibold">${step.count}</span></p>
+                            ${step.sample ? `<p class="text-xs text-gray-600">Sample: ${step.sample.slice(0, 10).join(', ')}...</p>` : ''}
+                        `;
+                    }
+                    
+                    div.innerHTML = `
+                        <h4 class="font-medium text-gray-800 mb-2">${stepNames[stepKey]}</h4>
+                        ${content}
+                    `;
+                    container.appendChild(div);
+                }
+            });
+        }
+        
+        function displayRegexLogs(regexLog) {
+            const container = document.getElementById('regexLogContainer');
+            container.innerHTML = '';
+            
+            regexLog.forEach(log => {
+                const div = document.createElement('div');
+                div.className = `p-3 rounded-lg border ${log.match ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`;
+                div.innerHTML = `
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="font-medium text-gray-800">${log.section.toUpperCase()}</span>
+                        <i class="fas ${log.match ? 'fa-check text-green-600' : 'fa-times text-red-600'}"></i>
+                    </div>
+                    <div class="code-block p-2 rounded text-xs">
+                        Pattern: ${log.pattern}
+                    </div>
+                    <div class="text-sm text-gray-600 mt-2">
+                        Matches: ${log.count} | Positions: [${log.positions.join(', ')}]
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+        
+        function displayTextComparison(nlpSteps) {
+            document.getElementById('templateTextPreview').textContent = nlpSteps.template.original_text || 'Tidak ada teks template';
+            document.getElementById('submissionTextPreview').textContent = nlpSteps.submission.original_text || 'Tidak ada teks submission';
+        }
+        
+        function displaySectionAnalysis(sections) {
+            const container = document.getElementById('sectionAnalysisContainer');
+            container.innerHTML = '';
+            
+            const sectionNames = {
+                'pendahuluan': 'Pendahuluan/Introduction',
+                'metode': 'Metode Penelitian/Methodology',
+                'hasil': 'Hasil dan Pembahasan/Results',
+                'kesimpulan': 'Kesimpulan/Conclusion',
+                'referensi': 'Referensi/References'
+            };
+            
+            Object.entries(sections).forEach(([key, section]) => {
+                const div = document.createElement('div');
+                div.className = `p-4 rounded-lg border ${section.found ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`;
+                div.innerHTML = `
+                    <div class="flex items-center justify-between mb-3">
+                        <h4 class="font-semibold text-gray-800">${sectionNames[key]}</h4>
+                        <i class="fas ${section.found ? 'fa-check text-green-600' : 'fa-times text-red-600'} text-xl"></i>
+                    </div>
+                    ${section.matches && section.matches.length > 0 ? `
+                        <div class="space-y-2">
+                            ${section.matches.map(match => `
+                                <div class="text-sm bg-white p-2 rounded">
+                                    <span class="font-medium">Pattern:</span> ${match.pattern}<br>
+                                    <span class="font-medium">Position:</span> ${match.position}<br>
+                                    <span class="font-medium">Text:</span> "${match.text}"
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : '<p class="text-sm text-gray-600">Tidak ada kecocokan ditemukan</p>'}
+                `;
+                container.appendChild(div);
+            });
+        }
+        
+        function displayFormatComplianceDetails(validation) {
+            const container = document.getElementById('formatComplianceDetails');
+            container.innerHTML = '';
+            
+            // Header ISSN Details
+            if (validation.header_issn.details) {
+                const headerDiv = document.createElement('div');
+                headerDiv.className = 'p-3 bg-gray-50 rounded-lg mb-3';
+                headerDiv.innerHTML = `
+                    <h4 class="font-semibold text-gray-800 mb-2">Header ISSN Details</h4>
+                    ${validation.header_issn.details.map(detail => `
+                        <div class="text-sm ${detail.match ? 'text-green-700' : 'text-red-700'}">
+                            ${detail.type}: ${detail.match ? '✓' : '✗'} ${detail.text || 'Not found'}
+                        </div>
+                    `).join('')}
+                `;
+                container.appendChild(headerDiv);
+            }
+            
+            // Title Format Details
+            if (validation.title_format.candidates) {
+                const titleDiv = document.createElement('div');
+                titleDiv.className = 'p-3 bg-gray-50 rounded-lg mb-3';
+                titleDiv.innerHTML = `
+                    <h4 class="font-semibold text-gray-800 mb-2">Title Format Analysis</h4>
+                    ${validation.title_format.candidates.map(candidate => `
+                        <div class="text-sm p-2 border rounded mb-2 ${candidate.is_valid ? 'border-green-200 bg-green-50' : 'border-red-200 bg-red-50'}">
+                            <div class="font-medium">${candidate.text}</div>
+                            <div class="text-xs text-gray-600">
+                                Line: ${candidate.line_number} | Words: ${candidate.word_count} | 
+                                Title Case Ratio: ${(candidate.title_case_ratio * 100).toFixed(1)}%
+                            </div>
+                        </div>
+                    `).join('')}
+                `;
+                container.appendChild(titleDiv);
+            }
+        }
+        
+        function displayMissingSections(missingSections) {
+            const container = document.getElementById('missingSectionsContainer');
+            container.innerHTML = '';
+            
+            if (missingSections.length > 0) {
+                const div = document.createElement('div');
+                div.className = 'p-4 bg-amber-50 border border-amber-200 rounded-lg';
+                div.innerHTML = `
+                    <h4 class="font-semibold text-amber-800 mb-2">Bagian yang Hilang:</h4>
+                    <ul class="list-disc list-inside text-amber-700">
+                        ${missingSections.map(section => `<li class="capitalize">${section}</li>`).join('')}
+                    </ul>
+                    <div class="mt-3 p-3 bg-amber-100 rounded">
+                        <h5 class="font-medium text-amber-800 mb-1">Rekomendasi:</h5>
+                        <p class="text-sm text-amber-700">Pastikan semua bagian wajib tersedia dalam dokumen untuk meningkatkan skor kepatuhan format.</p>
+                    </div>
+                `;
+                container.appendChild(div);
+            } else {
+                container.innerHTML = `
+                    <div class="p-4 bg-green-50 border border-green-200 rounded-lg">
+                        <i class="fas fa-check-circle text-green-600 mr-2"></i>
+                        <span class="text-green-800 font-medium">Semua bagian wajib telah ditemukan!</span>
+                    </div>
+                `;
+            }
+        }
+        
+        function displayDocumentStats(results) {
+            const container = document.getElementById('documentStats');
+            container.innerHTML = `
+                <div class="p-4 bg-blue-50 rounded-lg text-center">
+                    <div class="text-2xl font-bold text-blue-600">${results.template_word_count}</div>
+                    <div class="text-sm text-gray-600">Kata Template</div>
+                </div>
+                <div class="p-4 bg-orange-50 rounded-lg text-center">
+                    <div class="text-2xl font-bold text-orange-600">${results.submission_word_count}</div>
+                    <div class="text-sm text-gray-600">Kata Submission</div>
+                </div>
+                <div class="p-4 bg-purple-50 rounded-lg text-center">
+                    <div class="text-2xl font-bold text-purple-600">${results.overall_score}%</div>
+                    <div class="text-sm text-gray-600">Skor Kepatuhan</div>
+                </div>
+                <div class="p-4 bg-green-50 rounded-lg text-center">
+                    <div class="text-2xl font-bold text-green-600">${results.regex_log.filter(log => log.match).length}</div>
+                    <div class="text-sm text-gray-600">Pattern Matches</div>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html> 
